@@ -79,6 +79,7 @@ class basic_parser
     std::unique_ptr<char[]> buf_;           // temp storage
     std::size_t buf_len_ = 0;               // size of buf_
     std::uint32_t header_limit_ = 8192;     // max header size
+    std::uint32_t chunk_header_limit_ = 8192; // max chunk header size
     unsigned short status_ = 0;             // response status
     state state_ = state::nothing_yet;      // initial state
     unsigned f_ = 0;                        // flags
@@ -317,6 +318,25 @@ public:
     header_limit(std::uint32_t v)
     {
         header_limit_ = v;
+    }
+
+    /** Set a limit on total size of chunk header.
+
+        This function sets the maximum allowed size of a chunk header
+        including the chunk size, extensions, and CRLF sequences.
+        If the end of a chunk header is not found within the
+        limit of the chunk header size, error @ref error::header_limit
+        is returned by @ref put.
+
+        A value of zero disables this limit.
+
+        Setting the limit after any chunk header octets have been parsed
+        results in undefined behavior.
+    */
+    void
+    chunk_header_limit(std::uint32_t v)
+    {
+        chunk_header_limit_ = v;
     }
 
     /// Returns `true` if the eager parse option is set.

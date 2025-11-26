@@ -588,15 +588,15 @@ parse_chunk_header(char const*& in,
 */
 
     auto p = in;
-    auto const pend = p + n;
+    auto avail = n;
 
-    if(n < 2)
-    {
-        BOOST_BEAST_ASSIGN_EC(ec, error::need_more);
-        return;
-    }
     if(f_ & flagExpectCRLF)
     {
+        if(avail < 2)
+        {
+            BOOST_BEAST_ASSIGN_EC(ec, error::need_more);
+            return;
+        }
         // Treat the last CRLF in a chunk as
         // part of the next chunk, so p can
         // be parsed in one call instead of two.
@@ -605,6 +605,20 @@ parse_chunk_header(char const*& in,
             BOOST_BEAST_ASSIGN_EC(ec, error::bad_chunk);
             return;
         }
+        avail -= 2;
+    }
+
+    auto const has_chunk_header_limit = chunk_header_limit_ != 0;
+    auto const chunk_limit = has_chunk_header_limit
+        ? static_cast<std::size_t>(chunk_header_limit_)
+        : avail;
+    auto const p0 = p;
+    auto const pend = p0 + std::min<std::size_t>(avail, chunk_limit);
+
+    if(n < 2)
+    {
+        BOOST_BEAST_ASSIGN_EC(ec, error::need_more);
+        return;
     }
 
     auto const eol = find_eol(p, pend, ec);
@@ -612,7 +626,20 @@ parse_chunk_header(char const*& in,
         return;
     if(! eol)
     {
+        if(has_chunk_header_limit && avail >= chunk_limit)
+        {
+            BOOST_BEAST_ASSIGN_EC(ec, error::header_limit);
+            return;
+        }
         BOOST_BEAST_ASSIGN_EC(ec, error::need_more);
+        return;
+    }
+
+    // Check if chunk header size would exceed limit
+    if(has_chunk_header_limit &&
+        eol - p0 > static_cast<std::ptrdiff_t>(chunk_limit))
+    {
+        BOOST_BEAST_ASSIGN_EC(ec, error::header_limit);
         return;
     }
 

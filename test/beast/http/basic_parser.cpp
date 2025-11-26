@@ -946,6 +946,43 @@ public:
             p.put(b.data(), ec);
             BEAST_EXPECTS(ec == error::body_limit, ec.message());
         }
+        {
+            // Chunk header extensions must respect the configured limit
+            multi_buffer b;
+            ostream(b) <<
+                "HTTP/1.1 200 OK\r\n"
+                "Transfer-Encoding: chunked\r\n"
+                "\r\n"
+                "1;aaaaaaaa\r\n" // 1 digit + ';' + 8 chars + CRLF = 12 > limit
+                "X\r\n"
+                "0\r\n\r\n";
+            error_code ec;
+            test_parser<false> p;
+            p.chunk_header_limit(10);
+            p.eager(true);
+            p.put(b.data(), ec);
+            BEAST_EXPECTS(ec == error::header_limit, ec.message());
+        }
+        {
+            // Chunk header limit is applied per chunk, not cumulatively
+            multi_buffer b;
+            ostream(b) <<
+                "HTTP/1.1 200 OK\r\n"
+                "Transfer-Encoding: chunked\r\n"
+                "\r\n"
+                "1;a\r\n"
+                "X\r\n"
+                "1;a\r\n"
+                "Y\r\n"
+                "0\r\n\r\n";
+            error_code ec;
+            test_parser<false> p;
+            p.chunk_header_limit(6); // 1 digit + ';' + 1 char + CRLF = 5
+            p.eager(true);
+            p.put(b.data(), ec);
+            BEAST_EXPECTS(! ec, ec.message());
+            BEAST_EXPECT(p.is_done());
+        }
     }
 
     //--------------------------------------------------------------------------

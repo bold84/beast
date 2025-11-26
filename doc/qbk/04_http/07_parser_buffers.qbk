@@ -81,6 +81,16 @@ The parser provides a few options which may be set before parsing begins:
     and also including the CRLF sequences in the serialized
     input.
 ]]
+[[
+    [link beast.ref.boost__beast__http__basic_parser.chunk_header_limit `chunk_header_limit`]
+][
+    8KB
+][
+    Sets the maximum allowed size of each chunk header line (chunk size,
+    extensions, and trailing CRLF). If the end of a chunk header is not
+    found within the limit, parsing fails with `error::header_limit`.
+    A value of zero disables this limit.
+]]
 ]
 
 
